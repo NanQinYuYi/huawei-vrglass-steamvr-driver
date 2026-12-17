@@ -21,3 +21,6 @@ src/vrglass-driver/driver/bin/win64/vrglass.ini
 
 # Huawei render models (proprietary, not redistributed)
 src/vrglass-driver/driver/resources/rendermodels/huawei_controller_*
+
+# Huawei 6DoF SLAM resources (handler XML / map data, proprietary, not redistributed)
+src/vrglass-driver/driver/resources/steamVRDriver/

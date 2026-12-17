@@ -118,11 +118,30 @@ static bool SteamRunning() {
     return found;
 }
 
-static bool g_running = false, g_driver = false;
+static bool g_running = false, g_driver = false, g_slam_ok = false;
 
 static void Refresh() {
     g_running = SteamRunning();
     g_driver = GetFileAttributesW((DriverDir() + L"\\driver_vrglass.dll").c_str()) != INVALID_FILE_ATTRIBUTES;
+    // 6DoF SLAM resources: VR6DOF locates its handler XML / map via
+    // HKCU\Software\HuaweiPCVRAssistant\RegisterPath. Also accept our own
+    // driver\resources\steamVRDriver copy as a fallback.
+    g_slam_ok = false;
+    {
+        wchar_t rp[1024] = { 0 };
+        DWORD rsz = sizeof(rp), rty = 0;
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\HuaweiPCVRAssistant", L"RegisterPath",
+                         RRF_RT_REG_SZ, &rty, rp, &rsz) == ERROR_SUCCESS) {
+            std::wstring xml = std::wstring(rp) +
+                L"\\steamVRDriver\\huaweiVR\\bin\\win64\\vrglass-handler-default.xml";
+            g_slam_ok = GetFileAttributesW(xml.c_str()) != INVALID_FILE_ATTRIBUTES;
+        }
+        if (!g_slam_ok) {
+            std::wstring xml = DriverDir() +
+                L"\\..\\..\\resources\\steamVRDriver\\huaweiVR\\bin\\win64\\vrglass-handler-default.xml";
+            g_slam_ok = GetFileAttributesW(xml.c_str()) != INVALID_FILE_ATTRIBUTES;
+        }
+    }
     wchar_t b[256];
     swprintf(b, 256, L"SteamVR: %s   驱动: %s   追踪: %s",
              g_running ? L"运行中" : L"未运行", g_driver ? L"已安装" : L"缺失",
@@ -390,9 +409,9 @@ static void PaintPage(HDC dc) {
              px, y0 + 266, pw, 24, C_DIM, g_fBody);
     } else {
         Text(dc, L"SteamVR", px, 20, 400, 40, C_TEXT, g_fTitle2);
-        Card(dc, px, y0, pw, 230);
-        const wchar_t *k[] = { L"SteamVR", L"驱动", L"追踪模式", L"眼高", L"SteamVR 主界面选取震动" };
-        std::wstring v[5];
+        Card(dc, px, y0, pw, 264);
+        const wchar_t *k[] = { L"SteamVR", L"驱动", L"追踪模式", L"眼高", L"SteamVR 主界面选取震动", L"6DoF SLAM" };
+        std::wstring v[6];
         v[0] = g_running ? L"运行中" : L"未运行";
         v[1] = g_driver ? L"已安装" : L"缺失";
         v[2] = g_6dof ? L"6DoF" : L"3DoF";
@@ -402,24 +421,30 @@ static void PaintPage(HDC dc) {
             v[3] = eb;
         }
         v[4] = g_hover ? L"开启" : L"关闭";
-        for (int i = 0; i < 5; i++) {
+        v[5] = g_slam_ok ? L"已配置" : L"缺少资源";
+        for (int i = 0; i < 6; i++) {
             int y = y0 + 28 + i * 34;
             Text(dc, k[i], px + 24, y, 300, 28, C_DIM, g_fBody);
             Text(dc, v[i], px + 340, y, 260, 28,
-                 (i == 0 && g_running) ? C_ACCENT : C_TEXT, g_fBody);
+                 (i == 0 && g_running) ? C_ACCENT : (i == 5 && !g_slam_ok ? RGB(230, 120, 110) : C_TEXT),
+                 g_fBody);
         }
         {
-            RECT r1 = { px + 24, y0 + 250, px + 124, y0 + 286 };
-            RECT r2 = { px + 134, y0 + 250, px + 234, y0 + 286 };
-            RECT r3 = { px + 244, y0 + 250, px + 344, y0 + 286 };
+            RECT r1 = { px + 24, y0 + 284, px + 124, y0 + 320 };
+            RECT r2 = { px + 134, y0 + 284, px + 234, y0 + 320 };
+            RECT r3 = { px + 244, y0 + 284, px + 344, y0 + 320 };
             Button(dc, r1, L"启动", ID_START, false);
             Button(dc, r2, L"停止", ID_STOP, false);
             Button(dc, r3, L"重启", ID_RESTART, false);
-            AddHit(px + 24, y0 + 250, 100, 36, ID_START);
-            AddHit(px + 134, y0 + 250, 100, 36, ID_STOP);
-            AddHit(px + 244, y0 + 250, 100, 36, ID_RESTART);
+            AddHit(px + 24, y0 + 284, 100, 36, ID_START);
+            AddHit(px + 134, y0 + 284, 100, 36, ID_STOP);
+            AddHit(px + 244, y0 + 284, 100, 36, ID_RESTART);
         }
-        Text(dc, L"切换追踪模式或修改设置后，需要重启 SteamVR 生效。", px, y0 + 300, pw, 24, C_DIM, g_fBody);
+        Text(dc, L"切换追踪模式或修改设置后，需要重启 SteamVR 生效。", px, y0 + 334, pw, 24, C_DIM, g_fBody);
+        if (!g_slam_ok)
+            Text(dc, L"6DoF SLAM 缺少资源：把官方的 steamVRDriver 文件夹放到 driver\\resources\\，"
+                     L"或安装官方助手后重启 SteamVR。",
+                 px, y0 + 362, pw, 24, RGB(230, 120, 110), g_fBody);
     }
 
     Text(dc, g_status, 24, cr.bottom - 30, 900, 22, C_DIM, g_fSmall);

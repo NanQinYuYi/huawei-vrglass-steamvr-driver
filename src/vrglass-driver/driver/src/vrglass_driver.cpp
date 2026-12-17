@@ -11,6 +11,7 @@
 #include <setupapi.h>
 #pragma comment(lib, "xinput.lib")
 #pragma comment(lib, "setupapi.lib")
+#pragma comment(lib, "advapi32.lib")
 #include "openvr_driver.h"
 #include <d3d11.h>
 #include <dxgi1_2.h>
@@ -171,6 +172,66 @@ static bool FindHmdDll(wchar_t *out, size_t out_count) {
     return false;
 }
 
+// VR6DOF reads HKCU\Software\HuaweiPCVRAssistant\RegisterPath to locate its
+// steamVRDriver\huaweiVR\bin\win64 resources (vrglass-handler-default.xml,
+// data\map). Without that value Vr6DofPose::Init() returns -1 and the 6DoF
+// SLAM never starts. The official assistant writes it on install; make sure
+// it points at a directory that actually contains the resources.
+static bool SlamAssetsAt(const std::wstring &root) {
+    std::wstring xml = root + L"\\steamVRDriver\\huaweiVR\\bin\\win64\\vrglass-handler-default.xml";
+    return GetFileAttributesW(xml.c_str()) != INVALID_FILE_ATTRIBUTES;
+}
+
+static std::wstring RegGetString(HKEY hk, const wchar_t *name) {
+    wchar_t buf[1024] = { 0 };
+    DWORD sz = sizeof(buf), ty = 0;
+    if (RegGetValueW(hk, nullptr, name, RRF_RT_REG_SZ, &ty, buf, &sz) == ERROR_SUCCESS)
+        return buf;
+    return L"";
+}
+
+static void EnsureSlamRegisterPath() {
+    HKEY hk = nullptr;
+    bool haveKey = RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\HuaweiPCVRAssistant",
+                                   0, nullptr, 0, KEY_READ | KEY_SET_VALUE, nullptr, &hk, nullptr) == ERROR_SUCCESS;
+    std::wstring cur = haveKey ? RegGetString(hk, L"RegisterPath") : L"";
+    if (!cur.empty() && SlamAssetsAt(cur)) {
+        DLog("vrglass: SLAM RegisterPath=%ls", cur.c_str());
+        if (haveKey) RegCloseKey(hk);
+        return;
+    }
+    wchar_t self[MAX_PATH] = { 0 };
+    std::wstring exeDir;
+    if (GetModuleFileNameW(g_self_module, self, MAX_PATH) > 0) {
+        std::wstring s(self);
+        size_t k = s.find_last_of(L"\\/");
+        if (k != std::wstring::npos) exeDir = s.substr(0, k + 1);
+    }
+    std::wstring cands[4];
+    if (!exeDir.empty()) cands[0] = exeDir + L"..\\..\\resources";
+    cands[1] = L"C:\\Program Files (x86)\\HwPCVR Assistant";
+    cands[2] = L"C:\\Program Files\\HwPCVR Assistant";
+    cands[3] = L"D:\\Program Files (x86)\\HwPCVR Assistant";
+    for (int i = 0; i < 4; ++i) {
+        if (cands[i].empty() || !SlamAssetsAt(cands[i])) continue;
+        wchar_t full[MAX_PATH * 2] = { 0 };
+        DWORD fl = GetFullPathNameW(cands[i].c_str(), MAX_PATH * 2, full, nullptr);
+        std::wstring root = (fl > 0 && fl < MAX_PATH * 2) ? std::wstring(full) : cands[i];
+        if (haveKey) {
+            DWORD n = (DWORD)((root.size() + 1) * sizeof(wchar_t));
+            RegSetValueExW(hk, L"RegisterPath", 0, REG_SZ, (const BYTE *)root.c_str(), n);
+            RegSetValueExW(hk, L"Path", 0, REG_SZ, (const BYTE *)root.c_str(), n);
+            DLog("vrglass: SLAM RegisterPath set to %ls", root.c_str());
+            RegCloseKey(hk);
+        }
+        return;
+    }
+    DLog("vrglass: SLAM resources not found (RegisterPath=%ls) - put the official "
+         "steamVRDriver folder under driver\\resources, or install the official assistant",
+         cur.c_str());
+    if (haveKey) RegCloseKey(hk);
+}
+
 static bool InitHmdLib() {
     if (g_hmd_dll) return true;
     wchar_t path[MAX_PATH * 2] = {0};
@@ -202,6 +263,7 @@ static bool InitHmdLib() {
         DLog("vrglass: Hmd.dll has no getRawPose");
         return false;
     }
+    EnsureSlamRegisterPath();
     if (crt) g_hmd_drv = crt();
     if (imu) imu();
     DLog("vrglass: Hmd.dll loaded (%ls) drv=%p", path, g_hmd_drv);
@@ -229,6 +291,21 @@ static bool InitHmdLib() {
                 g_sixdof_ok = (n > 0.9f && n < 1.1f && fabsf(sf[10]) < 100.0f && fabsf(sf[11]) < 100.0f && fabsf(sf[12]) < 100.0f);
                 DLog("vrglass: 6DoF slam client=%p posefn=%p ok=%d q=(%.3f %.3f %.3f %.3f) p=(%.3f %.3f %.3f)",
                      g_slam_client, (void *)g_slam_get_pose, g_sixdof_ok ? 1 : 0, sf[6], sf[7], sf[8], sf[9], sf[10], sf[11], sf[12]);
+            }
+        } else {
+            // Diagnostic: Hmd.dll reports the SLAM init failed (flag 0). Ask the
+            // singleton directly so the exact HRESULT of its Init() lands in the log.
+            typedef void *(*PFN_GetSlamClient)();
+            PFN_GetSlamClient gc = (PFN_GetSlamClient)(void *)GetProcAddress(g_vr6dof_dll, "GetHwSlamClient");
+            void *cl = gc ? gc() : nullptr;
+            DLog("vrglass: slam diag client=%p", cl);
+            if (cl) {
+                void **vt = *(void ***)cl;
+                DLog("vrglass: slam diag vt=%p fn0=%p fn1=%p fn2=%p fn3=%p",
+                     vt, vt[0], vt[1], vt[2], vt[3]);
+                typedef int (*PFN_SlamInit)(void *);
+                int ir = ((PFN_SlamInit)vt[0])(cl);
+                DLog("vrglass: slam diag Init()=0x%08X", (unsigned)ir);
             }
         }
     }

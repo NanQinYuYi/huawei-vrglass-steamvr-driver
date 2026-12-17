@@ -40,6 +40,10 @@ archive/scripts/       # 开发过程的研究/取证脚本（归档，不参与
 - 华为运行库（**不随仓库分发**，需从官方软件目录取得并放入 `driver/bin/win64/`）：
   `Hmd.dll`、`VR6DOF.dll`、`arvr_slam.dll`、`Ceres.dll`、`opencv_world452.dll`、`ControllerStatus.dll`、`HandlerDLL.dll`、`HiORBLib.dll`、`vrglass-handler.xml`、`vrglass-handler-default.xml`
 - 渲染模型 `huawei_controller_left/right` 需放入 `SteamVR/resources/rendermodels/`
+- 6DoF SLAM 资源（**不随仓库分发**，`VR6DOF` 通过注册表 `HKCU\Software\HuaweiPCVRAssistant\RegisterPath`
+  定位）：把官方助手的 `steamVRDriver` 文件夹复制到 `driver\resources\`（驱动启动时会自动把
+  `RegisterPath` 指到 `driver\resources`，其中需有 `steamVRDriver\huaweiVR\bin\win64\vrglass-handler-default.xml`
+  与 `data\map\*.bin`）；或安装官方助手，驱动会复用它的目录。
 
 ## 编译
 
