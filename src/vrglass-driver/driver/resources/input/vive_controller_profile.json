@@ -1,0 +1,44 @@
+{
+  "jsonid": "input_profile",
+  "controller_type": "vive_controller",
+  "device_class": "TrackedDeviceClass_Controller",
+  "driver_name": "vrglass",
+  "input_bindingui_mode": "controller_handed",
+  "input_source": {
+    "/input/trackpad": {
+      "type": "trackpad",
+      "click": true,
+      "touch": true,
+      "order": 2
+    },
+    "/input/trigger": {
+      "type": "trigger",
+      "click": true,
+      "value": true,
+      "order": 1
+    },
+    "/input/grip": {
+      "type": "button",
+      "click": true,
+      "order": 3
+    },
+    "/input/application_menu": {
+      "type": "button",
+      "click": true,
+      "order": 4
+    },
+    "/input/system": {
+      "type": "button",
+      "click": true,
+      "order": 5
+    },
+    "/pose/raw": { "type": "pose" },
+    "/pose/base": { "type": "pose" },
+    "/pose/handgrip": { "type": "pose" },
+    "/pose/grip": { "type": "pose" },
+    "/pose/tip": { "type": "pose" },
+    "/pose/openxr_handmodel": { "type": "pose" },
+    "/pose/openxr_handmodel_r": { "type": "pose" },
+    "/output/haptic": { "type": "vibration" }
+  }
+}

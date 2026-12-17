@@ -1,0 +1,29 @@
+{
+  "jsonid": "input_profile",
+  "controller_type": "oculus_touch",
+  "device_class": "TrackedDeviceClass_Controller",
+  "driver_name": "vrglass",
+  "input_bindingui_mode": "controller_handed",
+  "input_source": {
+    "/input/joystick": { "type": "joystick", "click": true, "touch": true },
+    "/input/trigger": { "type": "trigger", "click": true, "value": true, "touch": true },
+    "/input/grip": { "type": "trigger", "click": true, "value": true, "touch": true },
+    "/input/a": { "type": "button", "side": "right", "click": true, "touch": true },
+    "/input/b": { "type": "button", "side": "right", "click": true, "touch": true },
+    "/input/x": { "type": "button", "side": "left", "click": true, "touch": true },
+    "/input/y": { "type": "button", "side": "left", "click": true, "touch": true },
+    "/input/system": { "type": "button", "click": true },
+    "/input/menu": { "type": "button", "click": true },
+    "/input/thumbrest": { "type": "button", "touch": true },
+    "/pose/raw": { "type": "pose" },
+    "/pose/base": { "type": "pose" },
+    "/pose/handgrip": { "type": "pose" },
+    "/pose/grip": { "type": "pose" },
+    "/pose/tip": { "type": "pose" },
+    "/pose/openxr_aim": { "type": "pose" },
+    "/pose/openxr_grip": { "type": "pose" },
+    "/pose/openxr_handmodel": { "type": "pose" },
+    "/pose/openxr_handmodel_r": { "type": "pose" },
+    "/output/haptic": { "type": "vibration" }
+  }
+}

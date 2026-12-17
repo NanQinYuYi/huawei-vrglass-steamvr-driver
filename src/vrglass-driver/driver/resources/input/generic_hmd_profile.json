@@ -1,0 +1,14 @@
+{
+  "jsonid": "input_profile",
+  "controller_type": "generic",
+  "input_bindingui_mode": "hmd",
+  "input_source": {
+    "/input/proximity": {
+      "type": "button"
+    },
+    "/input/system": {
+      "type": "button"
+    }
+  },
+  "default_bindings": []
+}
