@@ -1569,19 +1569,23 @@ vr::EVRInitError CVrGlassProvider::Init(vr::IVRDriverContext *pDriverContext) {
     if (!vr::VRServerDriverHost()->TrackedDeviceAdded(serial.c_str(), vr::TrackedDeviceClass_HMD, device_.get())) {
         DLog("vrglass: TrackedDeviceAdded failed");
         return vr::VRInitError_Driver_Unknown;
-    }    controller_r_.reset(new CVrGlassController(vr::TrackedControllerRole_RightHand, +1.0f, "VRGLASS-CTRL-R", g_ctrl_type.load()));
-    if (!vr::VRServerDriverHost()->TrackedDeviceAdded("VRGLASS-CTRL-R", vr::TrackedDeviceClass_Controller, controller_r_.get())) {
-        DLog("vrglass: right controller TrackedDeviceAdded failed");
-        controller_r_.reset();
-    } else {
-        DLog("vrglass: right controller added");
     }
-    controller_l_.reset(new CVrGlassController(vr::TrackedControllerRole_LeftHand, -1.0f, "VRGLASS-CTRL-L", g_ctrl_type.load()));
-    if (!vr::VRServerDriverHost()->TrackedDeviceAdded("VRGLASS-CTRL-L", vr::TrackedDeviceClass_Controller, controller_l_.get())) {
-        DLog("vrglass: left controller TrackedDeviceAdded failed");
-        controller_l_.reset();
-    } else {
-        DLog("vrglass: left controller added");
+    // 3DoF: only the HMD is tracked, so do not create the two controllers.
+    if (g_use_6dof.load()) {
+        controller_r_.reset(new CVrGlassController(vr::TrackedControllerRole_RightHand, +1.0f, "VRGLASS-CTRL-R", g_ctrl_type.load()));
+        if (!vr::VRServerDriverHost()->TrackedDeviceAdded("VRGLASS-CTRL-R", vr::TrackedDeviceClass_Controller, controller_r_.get())) {
+            DLog("vrglass: right controller TrackedDeviceAdded failed");
+            controller_r_.reset();
+        } else {
+            DLog("vrglass: right controller added");
+        }
+        controller_l_.reset(new CVrGlassController(vr::TrackedControllerRole_LeftHand, -1.0f, "VRGLASS-CTRL-L", g_ctrl_type.load()));
+        if (!vr::VRServerDriverHost()->TrackedDeviceAdded("VRGLASS-CTRL-L", vr::TrackedDeviceClass_Controller, controller_l_.get())) {
+            DLog("vrglass: left controller TrackedDeviceAdded failed");
+            controller_l_.reset();
+        } else {
+            DLog("vrglass: left controller added");
+        }
     }
     StartHidThread();
     window_run_ = true;
